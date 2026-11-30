@@ -1,0 +1,58 @@
+#!/bin/sh
+# Loads the scull driver at boot and creates its device nodes, and unloads it
+# at shutdown. Adapted from scull_load and scull_unload in the ldd3 repository.
+
+module=scull
+device=scull
+mode=664
+
+# Group: distributions differ, so use staff if it exists, else wheel
+if grep -q '^staff:' /etc/group; then
+	group=staff
+else
+	group=wheel
+fi
+
+# mknod_dev NAME MINOR
+mknod_dev() {
+	rm -f /dev/$1
+	mknod /dev/$1 c $major $2
+	chgrp $group /dev/$1
+	chmod $mode /dev/$1
+}
+
+remove_nodes() {
+	rm -f /dev/${device} /dev/${device}[0-3]
+	rm -f /dev/${device}pipe /dev/${device}pipe[0-3]
+	rm -f /dev/${device}single /dev/${device}uid /dev/${device}wuid /dev/${device}priv
+}
+
+case "$1" in
+start)
+	echo "Loading ${module}"
+	modprobe ${module} || exit 1
+	major=$(awk "\$2==\"${module}\" {print \$1}" /proc/devices)
+	remove_nodes
+	for i in 0 1 2 3; do
+		mknod_dev ${device}$i $i
+		mknod_dev ${device}pipe$i $((i + 4))
+	done
+	ln -sf ${device}0 /dev/${device}
+	ln -sf ${device}pipe0 /dev/${device}pipe
+	mknod_dev ${device}single 8
+	mknod_dev ${device}uid 9
+	mknod_dev ${device}wuid 10
+	mknod_dev ${device}priv 11
+	;;
+stop)
+	echo "Unloading ${module}"
+	rmmod ${module} || exit 1
+	remove_nodes
+	;;
+*)
+	echo "Usage: $0 {start|stop}"
+	exit 1
+	;;
+esac
+
+exit 0

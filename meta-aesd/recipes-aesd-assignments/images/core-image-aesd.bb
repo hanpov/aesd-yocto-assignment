@@ -16,3 +16,7 @@ IMAGE_FSTYPES:append = " ext4"
 
 # Add the aesdsocket server and its init script
 CORE_IMAGE_EXTRA_INSTALL += "aesd-assignments"
+
+# Assignment 7: ldd3 scull driver and misc-modules (hello, faulty), each with
+# an init script that loads the modules at boot
+CORE_IMAGE_EXTRA_INSTALL += "scull misc-modules"

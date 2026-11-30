@@ -1,0 +1,38 @@
+#!/bin/sh
+# Loads the faulty and hello modules at boot and unloads them at shutdown.
+# faulty gets a /dev/faulty node as in module_load / module_unload from the
+# ldd3 repository; hello has no device and is just loaded with modprobe.
+
+mode=664
+
+if grep -q '^staff:' /etc/group; then
+	group=staff
+else
+	group=wheel
+fi
+
+case "$1" in
+start)
+	echo "Loading faulty"
+	modprobe faulty || exit 1
+	major=$(awk "\$2==\"faulty\" {print \$1}" /proc/devices)
+	rm -f /dev/faulty
+	mknod /dev/faulty c $major 0
+	chgrp $group /dev/faulty
+	chmod $mode /dev/faulty
+	echo "Loading hello"
+	modprobe hello || exit 1
+	;;
+stop)
+	echo "Unloading hello and faulty"
+	rmmod hello
+	rmmod faulty
+	rm -f /dev/faulty
+	;;
+*)
+	echo "Usage: $0 {start|stop}"
+	exit 1
+	;;
+esac
+
+exit 0
